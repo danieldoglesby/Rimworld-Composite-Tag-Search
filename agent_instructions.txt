@@ -1,0 +1,158 @@
+🧭 RimWorld 1.6 Multi-Tag Search Agent Plan
+🎯 Goal
+
+Modify RimWorld’s built-in search bar so that world map searches can use multiple tags separated by semicolons (e.g., "river;caves").
+Logic: each tag must match (AND logic) → show only objects/tiles that contain all terms.
+
+🔧 Requirements
+
+Tools / Environment
+
+C# development environment (Visual Studio or Rider).
+
+Reference assemblies:
+
+Assembly-CSharp.dll
+
+UnityEngine.dll
+
+UnityEngine.CoreModule.dll
+
+0Harmony.dll (Harmony 2).
+
+RimWorld Mod folder with About.xml & Assembly folder structure.
+
+Decompiler (dnSpy / ILSpy) for inspecting base code.
+
+Agent Input Materials
+
+Decompiled source of RimWorld 1.6’s search logic methods:
+
+World map search function (likely in WorldSelector, WorldInspectPane, or a global controls class).
+
+Local map search function (likely ListerThings iteration).
+
+Class names, method signatures, and sample code blocks where "Label.Contains(searchString)" or similar appears.
+
+The current UI draw method for the search bar (to verify how input text is passed).
+
+🔍 Research Phase (Agent Instructions)
+
+Locate search implementation:
+
+Search Assembly-CSharp.dll for "search" and "Label.Contains".
+
+Target candidates:
+
+UIRoot_Play / GlobalControlsUtility for rendering.
+
+WorldObject.OnGUI or WorldObjectsHandler for world map highlighting.
+
+Confirm yellow border logic (added in 1.6) → helps pinpoint world map search code.
+
+Extract code snippets:
+
+Provide the full function body where search text is compared.
+
+Capture all relevant fields (e.g., searchString, playSettings.searchText, etc.).
+
+🛠️ Modification Phase (Agent Instructions)
+Patch Strategy
+
+Use Harmony Prefix where possible to intercept search checks.
+
+Detect if search text contains ";".
+
+If yes, replace vanilla match condition with custom multi-term logic.
+
+Custom Logic
+public static bool MatchesAllTerms(string label, string searchText)
+{
+    var terms = searchText.Split(';')
+                          .Select(t => t.Trim())
+                          .Where(t => !string.IsNullOrEmpty(t));
+    foreach (var term in terms)
+    {
+        if (label.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0)
+            return false;
+    }
+    return true;
+}
+
+Harmony Example
+[HarmonyPatch(typeof(WorldObject), "LabelMatchesSearch")]
+public static class MultiTagSearchPatch
+{
+    static bool Prefix(WorldObject __instance, string searchText, ref bool __result)
+    {
+        if (string.IsNullOrEmpty(searchText))
+            return true; // let vanilla handle
+
+        if (searchText.Contains(";"))
+        {
+            __result = MatchesAllTerms(__instance.Label, searchText);
+            return false; // skip vanilla
+        }
+        return true; // vanilla handles single term
+    }
+}
+
+
+(Method name LabelMatchesSearch is a placeholder – replace with actual discovered method during research.)
+
+📦 Packaging Phase (Agent Instructions)
+
+Project Setup
+
+Create MyMultiSearchMod/Assemblies/MyMultiSearch.dll.
+
+Reference Harmony in .csproj.
+
+About/About.xml:
+
+<ModMetaData>
+  <name>Multi-Tag Search</name>
+  <author>You</author>
+  <description>Extends RimWorld search bar to support semicolon-separated multi-tag queries.</description>
+  <packageId>YourName.MultiTagSearch</packageId>
+  <supportedVersions>
+    <li>1.6</li>
+  </supportedVersions>
+</ModMetaData>
+
+
+Entry Point
+
+[StaticConstructorOnStartup]
+public static class Startup
+{
+    static Startup()
+    {
+        var harmony = new Harmony("yournamespace.multisearch");
+        harmony.PatchAll();
+    }
+}
+
+✅ Testing Phase (Agent Instructions)
+
+Launch RimWorld with mod enabled.
+
+In world map search bar:
+
+Type river → should highlight all river tiles.
+
+Type river;caves → should only highlight tiles that contain both.
+
+Type invalid or empty semicolon (e.g., river;;caves) → should gracefully ignore blanks.
+
+Confirm Enter cycles through correct matches.
+
+🔄 Deliverables for the Agent
+
+Decompiled code snippet(s) of the search function(s).
+
+Patch class implementing multi-tag logic.
+
+Compiled .dll with Harmony patch.
+
+Documentation (README) explaining usage (use ; for AND queries).
