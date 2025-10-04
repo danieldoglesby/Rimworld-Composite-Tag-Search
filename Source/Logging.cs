@@ -5,8 +5,15 @@ namespace CompositeSearch
 {
     internal static class CSLog
     {
+        private static bool Verbose => CompositeSearchMod.Settings?.verboseLogging == true;
+
         public static void Debug(string message)
         {
+            if (!Verbose)
+            {
+                return;
+            }
+
             Log.Message("[CompositeSearch][DEBUG] " + message);
         }
 

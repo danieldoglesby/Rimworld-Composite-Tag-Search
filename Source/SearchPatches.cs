@@ -42,6 +42,7 @@ namespace CompositeSearch
             {
                 if (!Contains(label, term))
                 {
+                    CSLog.Debug($"Text '{Shorten(label)}' missing term '{term}'.");
                     return false;
                 }
             }
@@ -79,6 +80,7 @@ namespace CompositeSearch
         {
             if (element == null)
             {
+                CSLog.Error($"WorldSearchElement null while checking '{term}'.");
                 return false;
             }
 
@@ -119,17 +121,17 @@ namespace CompositeSearch
 
             if (element.mutators != null)
             {
-                foreach (var mut in element.mutators)
+                foreach (var mutator in element.mutators)
                 {
-                    if (Contains(mut?.label, term))
+                    if (Contains(mutator?.label, term))
                     {
                         return true;
                     }
 
                     try
                     {
-                        var mutLabel = mut?.Label(element.tile);
-                        if (Contains(mutLabel, term))
+                        var mutatorLabel = mutator?.Label(element.tile);
+                        if (Contains(mutatorLabel, term))
                         {
                             return true;
                         }
@@ -143,8 +145,7 @@ namespace CompositeSearch
 
             try
             {
-                var tileString = element.tile.ToString();
-                if (Contains(tileString, term))
+                if (Contains(element.tile.ToString(), term))
                 {
                     return true;
                 }
@@ -154,6 +155,7 @@ namespace CompositeSearch
                 // ignore
             }
 
+            CSLog.Debug($"WorldSearchElement '{Shorten(element.DisplayLabel)}' missing term '{term}'.");
             return false;
         }
 
@@ -161,6 +163,7 @@ namespace CompositeSearch
         {
             if (thing == null)
             {
+                CSLog.Error($"Thing null while checking term '{term}'.");
                 return false;
             }
 
@@ -196,12 +199,19 @@ namespace CompositeSearch
 
             try
             {
-                return Contains(thing.ToString(), term);
+                if (Contains(thing.ToString(), term))
+                {
+                    return true;
+                }
             }
             catch
             {
-                return false;
+                // ignore
             }
+
+            var summary = Shorten(thing.LabelCap ?? thing.Label ?? thing.ToString() ?? "<thing>");
+            CSLog.Debug($"Thing '{summary}' missing term '{term}'.");
+            return false;
         }
 
         private static bool Contains(string? value, string term)
@@ -223,7 +233,7 @@ namespace CompositeSearch
 
             return value.Length <= MaxPreviewLength
                 ? value
-                : value.Substring(0, MaxPreviewLength) + "…";
+                : value.Substring(0, MaxPreviewLength) + "...";
         }
     }
 
@@ -252,7 +262,9 @@ namespace CompositeSearch
                 return false;
             }
 
+            CSLog.Debug($"Evaluating '{MultiTagSearch.Shorten(label)}' against {string.Join(", ", terms)}.");
             var result = MultiTagSearch.MatchesAllTerms(label, terms);
+            CSLog.Debug($"Result for '{MultiTagSearch.Shorten(label)}': {result}.");
             cache?.Add(label, result);
             __result = result;
             return false;
@@ -273,7 +285,13 @@ namespace CompositeSearch
         static bool Prefix(Dialog_WorldSearch __instance, WorldSearchElement element, ref bool __result)
         {
             var widget = WidgetRef(__instance);
-            var filter = widget?.filter;
+            if (widget == null)
+            {
+                CSLog.Error("WorldSearch quick search widget missing during ElementMatch.");
+                return true;
+            }
+
+            var filter = widget.filter;
             if (!MultiTagSearch.TryGetMultiTerms(filter?.Text, out var terms))
             {
                 return true;
@@ -298,7 +316,13 @@ namespace CompositeSearch
         static bool Prefix(Dialog_WorldSearch __instance, string text, ref bool __result)
         {
             var widget = WidgetRef(__instance);
-            if (!MultiTagSearch.TryGetMultiTerms(widget?.filter?.Text, out var terms))
+            if (widget == null)
+            {
+                CSLog.Error("WorldSearch quick search widget missing during TextMatch.");
+                return true;
+            }
+
+            if (!MultiTagSearch.TryGetMultiTerms(widget.filter?.Text, out var terms))
             {
                 return true;
             }
@@ -322,7 +346,13 @@ namespace CompositeSearch
         static bool Prefix(Dialog_MapSearch __instance, string text, ref bool __result)
         {
             var widget = WidgetRef(__instance);
-            if (!MultiTagSearch.TryGetMultiTerms(widget?.filter?.Text, out var terms))
+            if (widget == null)
+            {
+                CSLog.Error("MapSearch quick search widget missing during TextMatch.");
+                return true;
+            }
+
+            if (!MultiTagSearch.TryGetMultiTerms(widget.filter?.Text, out var terms))
             {
                 return true;
             }
@@ -332,3 +362,4 @@ namespace CompositeSearch
         }
     }
 }
+

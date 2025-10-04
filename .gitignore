@@ -16,3 +16,5 @@ Assemblies/*.pdb
 # Tooling
 Thumbs.db
 .DS_Store
+
+agent_instructions.txt
